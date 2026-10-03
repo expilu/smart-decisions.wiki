@@ -44,7 +44,6 @@ Two additional habits that show up in real runs:
 
 ## A full walkthrough
 
-The reply urgency example from the README:
 
 ```typescript
 import { score } from "smart-decisions";
@@ -96,7 +95,7 @@ The answer:
 
 ## An example with the optional parameters
 
-The shared optional fields (`mode`, `maxRetries`, `timeoutMs`, `model.extraBody`) mean the same thing as on [[choice]], which details them. A request in practice:
+The optional fields (`mode`, `maxRetries`, `timeoutMs`, `model.extraBody`) mean the same thing as on [[choice]], which details them — and `mode` selects between the same three passes: `'system1'`, `'system2'` ([[Under the hood|deliberated under the hood]]) and `'auto'` ([[Auto mode]]). A request in practice:
 
 ```typescript
 import { score } from "smart-decisions";
@@ -131,7 +130,8 @@ On a five level spectrum a readout like 2.8 says this lead sits between "activel
 
 - Fewer than 2 or more than 10 levels throw.
 - A level that is not a string throws.
+- In System 2 mode, stays failing structural replies past the retry budget throw with the last rejection reason.
 
 ## See also
 
-[[choice]] for unordered option sets, [[noul]] for yes/no judgments, [[Under the hood]] for how one token becomes a distribution.
+[[choice]] for unordered option sets, [[noul]] for yes/no judgments, [[Auto mode]] for testing when the answer is worth deliberating on, and [[Under the hood]] for how one token becomes a distribution.

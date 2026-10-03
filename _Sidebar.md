@@ -11,5 +11,6 @@
 **Reference**
 
 * [[Under the hood]]
+* [[Auto mode]]
 
 [[Home]]

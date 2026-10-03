@@ -67,6 +67,6 @@ Where 0.5 falls for you is a business decision. A misroute that wastes minutes o
 ## Variations
 
 - Add a fifth `other` department with a deliberately vague description ("Does not clearly fit the above"). On junky or out of scope tickets it soaks the answer, keeps `other` from competing with the real departments, and produces a cleaner signal than forcing a bad fit somewhere legitimate.
-- Run small `[[noul]]` calls alongside the `choice()` for concerns that sit across departments: an outage, an angry customer, a legal mention. Each judges one condition, and their numbers combine in your code with the routing answer.
+- Run small [[noul|noul()]] calls alongside the [[choice|choice()]] answer for concerns that sit across departments: an outage, an angry customer, a legal mention. Each judges one condition, and their numbers combine in your code with the routing answer.
 - Log the full `probabilities` map, not only the winner. Over time the distributions tell you which department descriptions were drawn too wide for real traffic long before the low confidence alert does.
-- Let the escalation-to-a-human step be handled by the model itself: `mode: 'auto'` escalates low-confidence System 1 verdicts to a deliberate System 2 pass that may well reach the right department without a person, a human only sees tickets a confident System 2 cannot place either. See [[Under the hood]].
+- Let the escalation-to-a-human step be handled by the model itself: `mode: 'auto'` ([[Auto mode]]) escalates low-confidence System 1 verdicts to a deliberate System 2 pass ([[Under the hood|under the hood]]) that may well reach the right department without a person; a human only sees tickets a confident System 2 cannot place either.

@@ -66,7 +66,10 @@ Required:
 
 Optional:
 
-- `mode`: `'system1'` (the default; the one token pass described under the hood) or `'system2'`. System 2 is not implemented yet and currently throws "Not implemented yet".
+- `mode`: `'system1'` (the default; the one token pass described [[Under the hood|under the hood]]), `'system2'` (the deliberated structured answer: [[Under the hood|under the hood]], which is System 2's section down the page), or `'auto'` (fast first, deliberate only when unsure: [[Auto mode]]).
+- `thinking`: turn the reasoning trace of the System 2 answer on or off (`boolean`). Ignored in System 1 — a one token answer cannot reason, and the type system stops it from being set there at all. Explained under the hood above.
+- `autoModeThreshold`: the escalation threshold for `mode: 'auto'`. Defaults to 0.7. [[Auto mode]] explains reading it.
+- `debug`: log the internals of the answer to stderr ([[Under the hood|under the hood]]). Works on both modes.
 - `maxRetries`: how many times a failed attempt (network errors and 408, 409, 429, 5xx responses) is retried, with exponential backoff. Defaults to 2.
 - `timeoutMs`: per attempt timeout, in milliseconds. Defaults to 600000, ten minutes.
 - `model.extraBody`: fields forwarded verbatim into the request body for engine or model specific settings the library does not model. Showcased in the example below.
@@ -87,7 +90,7 @@ const answer = await choice({
     // backend understands take effect; lenient engines ignore the rest.
     extraBody: { reasoning_effort: "none" },
   },
-  mode: "system1", // the default, only mode implemented today ('system2' throws)
+  mode: "system1", // the default, the fast one token pass
   maxRetries: 0, // retry nothing: interactive paths prefer failing fast (default 2)
   timeoutMs: 10_000, // per attempt, milliseconds (default 600000)
   state: "It is raining and I am at home. I'm bored.",
@@ -120,7 +123,8 @@ const answer = await choice({
 - More than 26 options throws in System 1 mode: one letter per option is the hard ceiling.
 - A criteria value that is not a string throws. The runtime check exists because plain JavaScript callers can pass anything.
 - An API response with no logprobs at all throws rather than inventing a distribution.
+- In System 2 mode, a reply that keeps failing schema validation past the retry budget throws with the last rejection reason.
 
 ## See also
 
-[[score]], [[noul]], [[Under the hood]], and the worked example in [[Support ticket routing]].
+[[score]], [[noul]], [[Under the hood]], [[Auto mode]], and the worked example in [[Support ticket routing]].

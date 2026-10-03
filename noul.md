@@ -103,7 +103,6 @@ Either side is optional on its own: fill just `true` if only the yes side is sli
 ## An example with the optional parameters
 
 The transport knobs are the same as on [[choice]]: `mode`, `maxRetries`, `timeoutMs` and, on the model object, `extraBody`. A batch style call where latency is unimportant but throughput of unattended runs is:
-
 ```typescript
 import { noul } from "smart-decisions";
 
@@ -123,7 +122,8 @@ At best you can read noul 0.9 here, and your retention logic decides what to do 
 ## Error cases worth knowing
 
 - A response with no logprobs throws instead of inventing a number.
+- In System 2 mode, a reply that keeps failing schema validation past the retry budget throws with the last rejection reason.
 
 ## See also
 
-[[choice]] and [[score]] for non binary questions, [[Under the hood]] for how the two letters are read into one number.
+[[choice]] and [[score]] for non binary questions, [[Auto mode]] for when a split verdict escalates to a deliberate one, [[Under the hood]] for how the two letters are read into one number.

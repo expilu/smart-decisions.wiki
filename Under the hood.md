@@ -30,9 +30,9 @@ The prompt itself changes per question type only in the list and the closing ask
 
 The window that comes back is not options: it is the top tokens for one generation, which often include half spellings, spaces, punctuation. Each question type defines how a raw token folds into a candidate symbol:
 
-1. `choice()` folds any case or spacing variant of a letter onto the bare uppercase letter: " B", "b" and "B." are all the same candidate.
-2. `score()` takes an exact single digit and rejects everything else, so "10" or "1." or "three" cannot blur a neighboring level's probability.
-3. `noul()` takes the first alphabetic run of the token, lowercased, and matches the words y, yes, yeah and yep on the yes side, and n, no, nope and nah on the no side. Anything else contributes nothing.
+1. [[choice|choice()]] folds any case or spacing variant of a letter onto the bare uppercase letter: " B", "b" and "B." are all the same candidate.
+2. [[score|score()]] takes an exact single digit and rejects everything else, so "10" or "1." or "three" cannot blur a neighboring level's probability.
+3. [[noul|noul()]] takes the first alphabetic run of the token, lowercased, and matches the words y, yes, yeah and yep on the yes side, and n, no, nope and nah on the no side. Anything else contributes nothing.
 
 From there the readout is shared: for every symbol the best variant probability survives, all others contribute 0, and the symbol probabilities are normalized so the distribution sums to 1.
 
@@ -48,6 +48,18 @@ Read as a decision maker: an even spread across the options is maximum entropy, 
 
 There is no confidence on `noul()`: with only two outcomes, the single yes/no probability describes the whole judgment, and a value near 0.5 already is the "no clear read" signal in itself.
 
+### No signal
+
+When no candidate symbol at all shows up in the top logprobs window, the distribution falls back to uniform rather than empty: an all zero distribution would fake a mysterious "100 percent not this" answer, whereas a uniform one is useless in a visible, correct way. Concretely:
+
+- On [[score|score()]]: every level ties, the score lands on the exact spectrum midpoint and the confidence reads 0.
+- On [[noul|noul()]]: the value lands on exactly 0.5, the visible neutral for a binary judgment.
+- On [[choice|choice()]]: every option ties, the argmax falls on the first entry and the confidence reads 0, so a confidence threshold in your code catches the case.
+
+System 2 has a twin case with the same fallback (a reply whose ratings are all zero reads uniform), which the ratings section below covers.
+
+The companion rule on the transport side: a response that carries no logprobs at all is an error, not a fallback. There is no signal to read, and a made up uniform answer would silently lie.
+
 ## System 2
 
 ### Deliberation in, ratings out
@@ -60,9 +72,9 @@ The structured answer is minimal on purpose: candidates as keys, ratings as valu
 
 Where System 1 reads its probabilities from the token window, System 2 normalizes the ratings: each candidate's probability is its share of the total ratings mass. A deliberate 0 is information (unlike a symbol missing from a logprob window — the model weighed the candidate and ruled it unfit). The two-step mapping, per question type:
 
-- `choice()` — the ratings over option names, normalized, argmax wins (ties → the first option, as in System 1).
-- `score()` — the ratings over level numbers `0..n`, normalized; the position on the spectrum is the same weighted mean.
-- `noul()` — the ratio of the two ratings: `P(yes) = true / (true + false)`. Both rated 0 → uniform → exactly 0.5, the visible "no clear read" neutral.
+- [[choice|choice()]] — the ratings over option names, normalized, argmax wins (ties → the first option, as in System 1).
+- [[score|score()]] — the ratings over level numbers `0..n`, normalized; the position on the spectrum is the same weighted mean.
+- [[noul|noul()]] — the ratio of the two ratings: `P(yes) = true / (true + false)`. Both rated 0 → uniform → exactly 0.5, the visible "no clear read" neutral.
 
 `confidence` is the entropy of the normalized distribution divided by the uniform entropy, complemented against 1, the **same** reading as System 1: an even spread is 0, a single peak is 1, 0.9-against-0.1 is about 0.56.
 
@@ -79,7 +91,7 @@ The deliberate request asks for:
 
 The reply is parsed, validated and, if anything is wrong, **retried with the rejection fed back to the model**, bounded by the question's `maxRetries`. This runs even when the engine enforced `response_format`, because it can't always:
 
-- llama.cpp older builds ignored the grammar while thinking was enabled ([#20345](https://github.com/ggml-org/llama.cpp/issues/20345); fixed in current builds,
+- llama.cpp older builds ignored the grammar while thinking was enabled ([#20345](https://github.com/ggml-org/llama.cpp/issues/20345); fixed in current builds),
 - engines without schema support echo whatever the template yields,
 - reasoning parsers differ: thinking may arrive as a separate `reasoning_content` field (llama.cpp, vLLM, DeepSeek, Ollama), a `reasoning` field (OpenRouter), or inline think blocks inside `content` itself, which the library strips before parsing,
 - reasoning tokens eat the token budget, so a truncated reply can arrive empty; `finish_reason: 'length'` is treated as a rejection, not a crash.
@@ -97,25 +109,8 @@ The cost difference is real: thinking on takes much longer to complete a respons
 
 'auto' runs System 1 first — milliseconds, one token — and escalates **once** to System 2 when the answer's confidence is below `autoModeThreshold` (default 0.7). For noul, whose single value is its own confidence, the equivalent is `max(noul, 1 − noul)`: a split verdict is a low-confidence verdict.
 
-The escalated answer is returned as-is, whatever its own confidence: one deliberate pass, never a loop. Confident System 1 answers never touch System 2 — fast path stays milliseconds, and only genuinely close verdicts pay the seconds.
+The escalated answer is returned as-is, whatever its own confidence: one deliberate pass, never a loop. Confident System 1 answers never touch System 2 — fast path stays milliseconds, and only genuinely close verdicts pay the seconds. The full article — threshold tuning, cost shape, when to use it — is [[Auto mode]].
 
 ### Where the internals are visible
 
 `debug: true` on a question (both modes) logs the internals to stderr — prompt, wire request, raw responses, every retry and rejection reason, the `'auto'` escalation decision (confidence vs. threshold: which pass answered, and why), and in System 2 the model's reasoning text. Never logged: credentials and URLs' query parameters.
-
-### No signal
-
-When no candidate symbol at all shows up in the top logprobs window, the distribution falls back to uniform rather than empty: an all zero distribution would fake a mysterious "100 percent not this" answer, whereas a uniform one is useless in a visible, correct way. Concretely:
-
-- On `score()`: every level ties, the score lands on the exact spectrum midpoint and the confidence reads 0.
-- On `noul()`: the value lands on exactly 0.5, the visible neutral for a binary judgment.
-- On `choice()`: every option ties, the argmax falls on the first entry and the confidence reads 0, so a confidence threshold in your code catches the case.
-
-The companion rule on the transport side: a response that carries no logprobs at all is an error, not a fallback. There is no signal to read, and a made up uniform answer would silently lie.
-
-## System 2
-
-> **Work in progress.**
-> Not yet implemented, but will just use an LLM with structured outputs and the choice to reason or not.
-
-It will live behind the same `mode` option: `mode: 'system2'` is already accepted by the types and currently throws "Not implemented yet", so a `choice()`/`score()`/`noul()` program can adopt it later without reshaping anything.

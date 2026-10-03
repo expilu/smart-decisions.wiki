@@ -12,8 +12,7 @@ Install, quick start and project status live in the [README](https://github.com/
 
 [[noul]] judges a single yes/no proposition and returns the probability that the answer is yes.
 
-Both System 1 (fast, logit-based) and System 2 (deliberate, structured output) answer every question type; `mode: 'auto'` escalates from the two's low-confidence verdicts to the deliberate pass. The mechanics are in [[Under the hood]].
-
+Both System 1 (fast, logit-based) and System 2 (deliberate, structured output) answer every question type; `mode: 'auto'` escalates from the low-confidence ones to the deliberate pass — read [[Auto mode]] before using it. The mechanics are in [[Under the hood]].
 ## Examples
 
 Detailed examples of specific use cases:
