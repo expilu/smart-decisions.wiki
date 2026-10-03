@@ -48,6 +48,61 @@ Read as a decision maker: an even spread across the options is maximum entropy, 
 
 There is no confidence on `noul()`: with only two outcomes, the single yes/no probability describes the whole judgment, and a value near 0.5 already is the "no clear read" signal in itself.
 
+## System 2
+
+### Deliberation in, ratings out
+
+System 2 asks the model the same question with room to deliberate and expecting a structured output (an object with certain shape) that the model must generate correctly. The prompt carries the state, your instructions, the candidate list, **the schema itself** (deliberately redundant with the `response_format` field, so schema-less inference engines still know the shape), and a closing instruction: rate each candidate with an integer from 0 (does not fit at all) to 10 (fits perfectly), and reply with a single JSON object.
+
+The structured answer is minimal on purpose: candidates as keys, ratings as values, nothing else. There is no separately-asked "decision" field, the verdict **is** the argmax of the ratings, so the winner and the distribution can never disagree.
+
+### The ratings are the distribution
+
+Where System 1 reads its probabilities from the token window, System 2 normalizes the ratings: each candidate's probability is its share of the total ratings mass. A deliberate 0 is information (unlike a symbol missing from a logprob window — the model weighed the candidate and ruled it unfit). The two-step mapping, per question type:
+
+- `choice()` — the ratings over option names, normalized, argmax wins (ties → the first option, as in System 1).
+- `score()` — the ratings over level numbers `0..n`, normalized; the position on the spectrum is the same weighted mean.
+- `noul()` — the ratio of the two ratings: `P(yes) = true / (true + false)`. Both rated 0 → uniform → exactly 0.5, the visible "no clear read" neutral.
+
+`confidence` is the entropy of the normalized distribution divided by the uniform entropy, complemented against 1, the **same** reading as System 1: an even spread is 0, a single peak is 1, 0.9-against-0.1 is about 0.56.
+
+### The request
+
+The deliberate request asks for:
+
+- `response_format: {type: 'json_schema', json_schema: {..., strict: true}}` — the ratings schema, written strict-compatible (every property in `required`, `additionalProperties: false`) so the same document works on hosted OpenAI and on engines that convert schemas to grammars (llama.cpp → GBNF, vLLM → xgrammar).
+- `temperature: 0` — deterministic verdicts.
+- **No `max_tokens`** — server defaults carry it, so a reasoning model's deliberation budget is not starved by our ceiling; reasoning tokens count against any budget you do set.
+- the reasoning toggle of your question's `thinking` field (see below).
+
+### The fallback is not optional
+
+The reply is parsed, validated and, if anything is wrong, **retried with the rejection fed back to the model**, bounded by the question's `maxRetries`. This runs even when the engine enforced `response_format`, because it can't always:
+
+- llama.cpp older builds ignored the grammar while thinking was enabled ([#20345](https://github.com/ggml-org/llama.cpp/issues/20345); fixed in current builds,
+- engines without schema support echo whatever the template yields,
+- reasoning parsers differ: thinking may arrive as a separate `reasoning_content` field (llama.cpp, vLLM, DeepSeek, Ollama), a `reasoning` field (OpenRouter), or inline think blocks inside `content` itself, which the library strips before parsing,
+- reasoning tokens eat the token budget, so a truncated reply can arrive empty; `finish_reason: 'length'` is treated as a rejection, not a crash.
+
+An engine's structural shortcomings cost attempts, never correctness. After the budget is spent the error carries the last rejection reason, so the failure is diagnosable from the outside.
+
+### The thinking toggle
+
+- **`thinking: false`** — the library sends `reasoning_effort: 'none'`, the OpenAI-standard disable. Verified live on llama.cpp; documented for OpenAI, OpenRouter, Ollama's OpenAI-compatible endpoint and vLLM.
+- **`thinking: true` / omitted** — nothing is sent: every reasoning model thinks by default, and engines that need a different enable key take it through `extraBody`.
+
+The cost difference is real: thinking on takes much longer to complete a response, while hopefully is more accurate.
+
+### mode 'auto'
+
+'auto' runs System 1 first — milliseconds, one token — and escalates **once** to System 2 when the answer's confidence is below `autoModeThreshold` (default 0.7). For noul, whose single value is its own confidence, the equivalent is `max(noul, 1 − noul)`: a split verdict is a low-confidence verdict.
+
+The escalated answer is returned as-is, whatever its own confidence: one deliberate pass, never a loop. Confident System 1 answers never touch System 2 — fast path stays milliseconds, and only genuinely close verdicts pay the seconds.
+
+### Where the internals are visible
+
+`debug: true` on a question (both modes) logs the internals to stderr — prompt, wire request, raw responses, every retry and rejection reason, the `'auto'` escalation decision (confidence vs. threshold: which pass answered, and why), and in System 2 the model's reasoning text. Never logged: credentials and URLs' query parameters.
+
 ### No signal
 
 When no candidate symbol at all shows up in the top logprobs window, the distribution falls back to uniform rather than empty: an all zero distribution would fake a mysterious "100 percent not this" answer, whereas a uniform one is useless in a visible, correct way. Concretely:

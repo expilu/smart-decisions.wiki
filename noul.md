@@ -123,7 +123,6 @@ At best you can read noul 0.9 here, and your retention logic decides what to do 
 ## Error cases worth knowing
 
 - A response with no logprobs throws instead of inventing a number.
-- `mode: 'system2'` throws "Not implemented yet".
 
 ## See also
 

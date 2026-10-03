@@ -102,12 +102,23 @@ const answer = await choice({
 
 A word on `extraBody`, since it is the one field where every backend differs. The library already disables thinking by default (`chat_template_kwargs: { enable_thinking: false }`), which is what you want on llama.cpp, vLLM and SGLang for a one token answer. Other engines expose the same idea under different keys: `reasoning_effort: 'none'` on OpenAI, OpenRouter and Ollama, `think: false` on Ollama's native API. Two things to know: keys the library itself depends on (`model`, `messages`, `stream`, `logprobs`, `top_logprobs`, `max_tokens`, `temperature`) cannot be overridden through `extraBody`, and engines that validate the request body strictly (the hosted OpenAI family) reject unknown fields with HTTP 400 instead of ignoring them.
 
+## System 2: the same answer, deliberated
+
+`mode: 'system2'` runs the deliberate pass: the model reasons and rates every option 0..10 in a minimal structured reply, and the ratings become the distribution, same `ChoiceAnswer`, same entropy confidence:
+
+```typescript
+const answer = await choice({
+  ...,
+  mode: "system2",
+  thinking: false, // true for activating reasoning on the answer (and more time to answer...)
+});
+```
+
 ## Error cases worth knowing
 
 - Fewer than 2 options throws: there is nothing to choose between.
 - More than 26 options throws in System 1 mode: one letter per option is the hard ceiling.
 - A criteria value that is not a string throws. The runtime check exists because plain JavaScript callers can pass anything.
-- `mode: 'system2'` throws "Not implemented yet".
 - An API response with no logprobs at all throws rather than inventing a distribution.
 
 ## See also

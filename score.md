@@ -131,7 +131,6 @@ On a five level spectrum a readout like 2.8 says this lead sits between "activel
 
 - Fewer than 2 or more than 10 levels throw.
 - A level that is not a string throws.
-- `mode: 'system2'` throws "Not implemented yet".
 
 ## See also
 
